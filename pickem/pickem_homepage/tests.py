@@ -2404,6 +2404,46 @@ class TenantScoresStandingsRulesIsolationTests(TestCase):
         self.assertEqual(response.context["picks"].first().pool, self.smith_pool)
         self.assertEqual(list(response.context["week_winner"]), list(userSeasonPoints.objects.filter(pool=self.smith_pool)))
 
+    def test_scores_query_count_does_not_grow_with_pickers(self):
+        """Names/avatars on pick chips, Week Points, and missing-pick rows are
+        batched, so more pickers must not mean more queries (Sentry N+1
+        PYTHON-DJANGO-T: the old per-chip filters ran ~3 queries each)."""
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        self._seed_private_pool_data()
+        self.client.force_login(self.smith_member)
+        url = self._tenant_url("family_pool_scores")
+        self.client.get(url)  # warm any lazily-populated caches
+
+        with CaptureQueriesContext(connection) as baseline:
+            self.client.get(url)
+
+        game = self.week_one_game
+        for i in range(5):
+            extra = User.objects.create_user(
+                f"extra-sc-{i}", email=f"extra-sc-{i}@example.com", password="pass"
+            )
+            self._active_membership(extra, self.smith_family)
+            GamePicks.objects.create(
+                id=f"{self.smith_pool.id}-{extra.id}-{game.id}",
+                pool=self.smith_pool, userEmail=extra.email, uid=extra.id,
+                userID=str(extra.id), slug=game.slug, competition=game.competition,
+                gameWeek=game.gameWeek, gameyear=game.gameyear,
+                gameseason=game.gameseason, pick_game_id=game.id,
+                pick=game.homeTeamSlug, pick_correct=True,
+            )
+
+        with CaptureQueriesContext(connection) as grown:
+            response = self.client.get(url)
+
+        self.assertContains(response, "extra-sc-4")
+        self.assertContains(response, "smith-score-player")
+        self.assertEqual(
+            len(grown.captured_queries), len(baseline.captured_queries),
+            "query count grew with picker count -- a per-row lookup slipped in",
+        )
+
     def _spread_chip_logo_alt(self, response):
         """Both teams' logos legitimately appear elsewhere on the page (the
         matchup header), so a plain assertContains can't tell which team the

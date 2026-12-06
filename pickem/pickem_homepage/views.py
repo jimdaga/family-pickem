@@ -4697,9 +4697,26 @@ def render_scores_page(request, *, tenant_context=None, competition=None, gamese
             .first()
         )
 
+    # Every name/avatar the page shows (winner cards, Week Points, missing
+    # picks, per-game pick chips), resolved in two queries. The per-row
+    # lookupname/lookupavatar filters this replaces ran ~3 queries per chip,
+    # 200+ per render (Sentry N+1 PYTHON-DJANGO-T / -10).
+    players_ids = list(players_ids)
+    display_ids = set(players_ids)
+    display_ids.update(e['uid'] for e in user_points)
+    display_ids.update(w.userID for w in week_winner)
+    display_ids.update(picks.values_list('uid', flat=True).distinct())
+    usernames, avatars = build_user_display_maps(display_ids)
+    # The helper keys on str (userID CharFields); uid fields are ints, so
+    # mirror each entry under its int key for the template's |lookup.
+    usernames.update({int(k): v for k, v in list(usernames.items()) if k.isdigit()})
+    avatars.update({int(k): v for k, v in list(avatars.items()) if k.isdigit()})
+
     template = loader.get_template('pickem/scores.html')
 
     context = {
+        'usernames': usernames,
+        'avatars': avatars,
         'game_list': game_list,
         'game_days': game_days,
         'competition': game_competition,

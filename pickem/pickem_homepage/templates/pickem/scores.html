@@ -134,8 +134,8 @@
     {% if player.id != None %}
     <div class="scores-compact-week-winner relative overflow-hidden rounded-xl border border-yellow-500/40 bg-gradient-to-r from-yellow-500/15 via-yellow-500/5 to-transparent px-4 py-3 mb-4 transition-all duration-200 ease-out hover:-translate-y-1 hover:shadow-card-hover">
         <div class="flex flex-wrap items-center justify-between gap-4">
-            {% with player.userID|lookupname as username %}
-            {% with player.userID|lookupavatar as avatar %}
+            {% with usernames|lookup:player.userID as username %}
+            {% with avatars|lookup:player.userID as avatar %}
             <div class="flex items-center gap-3 min-w-0">
                 <a href="{% if family and pool %}{% url 'family_pool_user_profile' family.slug pool.slug player.userID %}{% else %}{% url 'user_profile' player.userID %}{% endif %}" class="group flex-shrink-0">
                     <img src="{{ avatar|default:'https://www.gravatar.com/avatar/?d=identicon&s=96' }}"
@@ -192,8 +192,8 @@
                         {% for player in user_points %}
                         <div data-player-card class="w-full flex items-center gap-3 px-4 py-2.5 border-b border-border-light dark:border-border-subtle last:border-b-0 transition-colors
                             {% if player.is_winner %}bg-gradient-to-r from-yellow-500/10 to-transparent{% else %}bg-white/60 dark:bg-bg-dark/30 hover:bg-black/[0.03] dark:hover:bg-white/[0.05]{% endif %}">
-                            {% with player.uid|lookupname as username %}
-                            {% with player.uid|lookupavatar as avatar %}
+                            {% with usernames|lookup:player.uid as username %}
+                            {% with avatars|lookup:player.uid as avatar %}
                             <span class="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full text-[11px] font-black
                                 {% if player.is_winner %}bg-yellow-500 text-white{% elif week_has_winner and player.rank == 2 %}bg-slate-400 text-white{% elif week_has_winner and player.rank == 3 %}bg-amber-600 text-white{% else %}bg-black/5 dark:bg-white/10 text-text-secondary-light dark:text-text-secondary{% endif %}">{{ player.rank }}</span>
                             <a href="{% if family and pool %}{% url 'family_pool_user_profile' family.slug pool.slug player.uid %}{% else %}{% url 'user_profile' player.uid %}{% endif %}" class="flex-shrink-0 group">
@@ -217,8 +217,8 @@
                         {% for player in players_ids %}
                         {% if player not in users_w_points %}
                         <div data-player-card class="w-full flex items-center gap-3 px-4 py-2.5 bg-white/60 dark:bg-bg-dark/30 border-b border-border-light dark:border-border-subtle last:border-b-0 transition-colors hover:bg-black/[0.03] dark:hover:bg-white/[0.05]">
-                            {% with player|lookupname as username %}
-                            {% with player|lookupavatar as avatar %}
+                            {% with usernames|lookup:player as username %}
+                            {% with avatars|lookup:player as avatar %}
                             <span class="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-black/5 dark:bg-white/10 text-[11px] font-black text-text-secondary-light dark:text-text-secondary">&ndash;</span>
                             <a href="{% if family and pool %}{% url 'family_pool_user_profile' family.slug pool.slug player %}{% else %}{% url 'user_profile' player %}{% endif %}" class="flex-shrink-0 group">
                                 <img src="{{ avatar|default:'https://www.gravatar.com/avatar/?d=identicon&s=64' }}"
@@ -441,7 +441,7 @@
                                     <div class="team-picks-inline" data-team="{{ game.awayTeamSlug }}">
                                         {% for pick in picks %}
                                             {% if pick.pick == game.awayTeamSlug %}
-                                            {% with pick.uid|lookupname as username %}{% with pick.uid|lookupavatar as avatar %}
+                                            {% with usernames|lookup:pick.uid as username %}{% with avatars|lookup:pick.uid as avatar %}
                                             <a href="{% if family and pool %}{% url 'family_pool_user_profile' family.slug pool.slug pick.uid %}{% else %}{% url 'user_profile' pick.uid %}{% endif %}"
                                                class="pick-chip group{% if game.statusType == 'finished' and game.gameWinner != pick.pick %} opacity-60{% endif %}"
                                                title="{{ username|default:'Unknown' }}{% if pick.tieBreakerScore != None %} · TB {{ pick.tieBreakerScore }}/{{ pick.tieBreakerYards }}{% endif %}">
@@ -510,7 +510,7 @@
                                     <div class="team-picks-inline" data-team="{{ game.homeTeamSlug }}">
                                         {% for pick in picks %}
                                             {% if pick.pick == game.homeTeamSlug %}
-                                            {% with pick.uid|lookupname as username %}{% with pick.uid|lookupavatar as avatar %}
+                                            {% with usernames|lookup:pick.uid as username %}{% with avatars|lookup:pick.uid as avatar %}
                                             <a href="{% if family and pool %}{% url 'family_pool_user_profile' family.slug pool.slug pick.uid %}{% else %}{% url 'user_profile' pick.uid %}{% endif %}"
                                                class="pick-chip group{% if game.statusType == 'finished' and game.gameWinner != pick.pick %} opacity-60{% endif %}"
                                                title="{{ username|default:'Unknown' }}{% if pick.tieBreakerScore != None %} · TB {{ pick.tieBreakerScore }}/{{ pick.tieBreakerYards }}{% endif %}">
@@ -637,8 +637,8 @@
                                         {% for player in players_ids %}
                                             {% with player|addstr:"-"|addstr:game.id as gameid %}
                                                 {% if not picked_keys|contains:gameid %}
-                                                    {% with player|lookupname as username %}
-                                                    {% with player|lookupavatar as avatar %}
+                                                    {% with usernames|lookup:player as username %}
+                                                    {% with avatars|lookup:player as avatar %}
                                                         <a href="{% if family and pool %}{% url 'family_pool_user_profile' family.slug pool.slug player %}{% else %}{% url 'user_profile' player %}{% endif %}" class="missing-pick-user group">
                                                             <img src="{{ avatar|default:'https://www.gravatar.com/avatar/?d=identicon&s=64' }}"
                                                                  alt="{{ username|default:'Unknown' }}"
@@ -770,8 +770,8 @@
                         </h3>
                     </div>
                     <div class="winner-showcase">
-                        {% with player.userID|lookupname as username %}
-                        {% with player.userID|lookupavatar as avatar %}
+                        {% with usernames|lookup:player.userID as username %}
+                        {% with avatars|lookup:player.userID as avatar %}
                         <div class="winner-profile">
                             <a href="{% if family and pool %}{% url 'family_pool_user_profile' family.slug pool.slug player.userID %}{% else %}{% url 'user_profile' player.userID %}{% endif %}" class="winner-avatar-link">
                                 <img src="{{ avatar|default:'https://www.gravatar.com/avatar/?d=identicon&s=64' }}" 
