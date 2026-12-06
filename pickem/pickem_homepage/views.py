@@ -222,6 +222,17 @@ def build_user_display_maps(user_ids):
     for account in SocialAccount.objects.filter(user_id__in=numeric_ids):
         social_accounts.setdefault(account.user_id, account)
 
+    # account.get_avatar_url() resolves its provider per instance, and each
+    # resolution queries SocialApp -- one query per linked picker. Resolve each
+    # provider once and wrap every account of that provider with it.
+    providers = {}
+
+    def avatar_for(account):
+        provider = providers.get(account.provider)
+        if provider is None:
+            provider = providers[account.provider] = account.get_provider()
+        return provider.wrap_account(account).get_avatar_url()
+
     usernames, avatars = {}, {}
     for key in raw_ids:
         user = users.get(int(key)) if key.isdigit() else None
@@ -236,7 +247,7 @@ def build_user_display_maps(user_ids):
 
         account = social_accounts.get(int(key)) if key.isdigit() else None
         if account:
-            avatars[key] = account.get_avatar_url()
+            avatars[key] = avatar_for(account)
         elif user:
             email_hash = hashlib.md5((user.email or '').lower().encode('utf-8')).hexdigest()
             avatars[key] = f"https://www.gravatar.com/avatar/{email_hash}?d=identicon&s=64"
@@ -4703,9 +4714,26 @@ def render_scores_page(request, *, tenant_context=None, competition=None, gamese
             .first()
         )
 
+    # Every name/avatar the page shows (winner cards, Week Points, missing
+    # picks, per-game pick chips), resolved in two queries. The per-row
+    # lookupname/lookupavatar filters this replaces ran ~3 queries per chip,
+    # 200+ per render (Sentry N+1 PYTHON-DJANGO-T / -10).
+    players_ids = list(players_ids)
+    display_ids = set(players_ids)
+    display_ids.update(e['uid'] for e in user_points)
+    display_ids.update(w.userID for w in week_winner)
+    display_ids.update(picks.values_list('uid', flat=True).distinct())
+    usernames, avatars = build_user_display_maps(display_ids)
+    # The helper keys on str (userID CharFields); uid fields are ints, so
+    # mirror each entry under its int key for the template's |lookup.
+    usernames.update({int(k): v for k, v in list(usernames.items()) if k.isdigit()})
+    avatars.update({int(k): v for k, v in list(avatars.items()) if k.isdigit()})
+
     template = loader.get_template('pickem/scores.html')
 
     context = {
+        'usernames': usernames,
+        'avatars': avatars,
         'game_list': game_list,
         'game_days': game_days,
         'competition': game_competition,
