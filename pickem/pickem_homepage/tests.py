@@ -2412,6 +2412,17 @@ class TenantScoresStandingsRulesIsolationTests(TestCase):
         from django.test.utils import CaptureQueriesContext
 
         self._seed_private_pool_data()
+        # Google-linked pickers exercise the avatar path through allauth's
+        # provider, which queries SocialApp unless resolved once per render.
+        social_app, _ = SocialApp.objects.get_or_create(
+            provider="google",
+            defaults={"name": "Google", "client_id": "test-client-id", "secret": "test-secret"},
+        )
+        social_app.sites.add(Site.objects.get_current())
+        SocialAccount.objects.create(
+            user=self.smith_player, provider="google", uid="g-smith-scores",
+            extra_data={"picture": "https://example.com/smith.png"},
+        )
         self.client.force_login(self.smith_member)
         url = self._tenant_url("family_pool_scores")
         self.client.get(url)  # warm any lazily-populated caches
@@ -2425,6 +2436,10 @@ class TenantScoresStandingsRulesIsolationTests(TestCase):
                 f"extra-sc-{i}", email=f"extra-sc-{i}@example.com", password="pass"
             )
             self._active_membership(extra, self.smith_family)
+            SocialAccount.objects.create(
+                user=extra, provider="google", uid=f"g-extra-sc-{i}",
+                extra_data={"picture": f"https://example.com/extra-{i}.png"},
+            )
             GamePicks.objects.create(
                 id=f"{self.smith_pool.id}-{extra.id}-{game.id}",
                 pool=self.smith_pool, userEmail=extra.email, uid=extra.id,
@@ -2438,6 +2453,7 @@ class TenantScoresStandingsRulesIsolationTests(TestCase):
             response = self.client.get(url)
 
         self.assertContains(response, "extra-sc-4")
+        self.assertContains(response, "https://example.com/extra-4.png")
         self.assertContains(response, "smith-score-player")
         self.assertEqual(
             len(grown.captured_queries), len(baseline.captured_queries),

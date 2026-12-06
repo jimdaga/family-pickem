@@ -222,6 +222,17 @@ def build_user_display_maps(user_ids):
     for account in SocialAccount.objects.filter(user_id__in=numeric_ids):
         social_accounts.setdefault(account.user_id, account)
 
+    # account.get_avatar_url() resolves its provider per instance, and each
+    # resolution queries SocialApp -- one query per linked picker. Resolve each
+    # provider once and wrap every account of that provider with it.
+    providers = {}
+
+    def avatar_for(account):
+        provider = providers.get(account.provider)
+        if provider is None:
+            provider = providers[account.provider] = account.get_provider()
+        return provider.wrap_account(account).get_avatar_url()
+
     usernames, avatars = {}, {}
     for key in raw_ids:
         user = users.get(int(key)) if key.isdigit() else None
@@ -236,7 +247,7 @@ def build_user_display_maps(user_ids):
 
         account = social_accounts.get(int(key)) if key.isdigit() else None
         if account:
-            avatars[key] = account.get_avatar_url()
+            avatars[key] = avatar_for(account)
         elif user:
             email_hash = hashlib.md5((user.email or '').lower().encode('utf-8')).hexdigest()
             avatars[key] = f"https://www.gravatar.com/avatar/{email_hash}?d=identicon&s=64"
