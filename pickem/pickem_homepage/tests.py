@@ -13468,3 +13468,68 @@ class PipelineExpectedConditionsStayOffStderrTests(TestCase):
         call_command("update_picks", season=2526, stdout=StringIO(), stderr=err)
 
         self.assertEqual(err.getvalue(), "")
+
+
+class AllauthLocalAccountPagesBlockedTests(TestCase):
+    """Sign-in is Google-only, so allauth's email/password pages are closed.
+
+    They send mail through Django's email backend, which is not configured in
+    production (no EMAIL_HOST -> localhost:25 -> ConnectionRefusedError 500,
+    Sentry PYTHON-DJANGO-19). allauth's URL names still reverse (its own
+    templates link to them); the request must land on our redirect instead.
+    """
+
+    BLOCKED_URL_NAMES = [
+        'account_email',
+        'account_email_verification_sent',
+        'account_change_password',
+        'account_set_password',
+        'account_reset_password',
+        'account_reset_password_done',
+        'account_reset_password_from_key_done',
+    ]
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username='ssouser', email='sso@example.com', password='pw-unused-123'
+        )
+
+    def _blocked_urls(self):
+        urls = [reverse(name) for name in self.BLOCKED_URL_NAMES]
+        urls.append(reverse('account_confirm_email', kwargs={'key': 'abc123'}))
+        urls.append(
+            reverse(
+                'account_reset_password_from_key',
+                kwargs={'uidb36': '1', 'key': 'set-password'},
+            )
+        )
+        return urls
+
+    def test_get_and_post_redirect_to_profile_without_sending_mail(self):
+        from django.core import mail
+
+        self.client.force_login(self.user)
+        for url in self._blocked_urls():
+            for method in (self.client.get, self.client.post):
+                with self.subTest(url=url, method=method.__name__):
+                    response = method(
+                        url,
+                        {'email': 'new@example.com', 'action_add': ''},
+                    )
+                    self.assertRedirects(
+                        response, reverse('profile'), fetch_redirect_response=False
+                    )
+        self.assertEqual(mail.outbox, [])
+
+    def test_anonymous_password_reset_sends_no_mail(self):
+        from django.core import mail
+
+        response = self.client.post(
+            reverse('account_reset_password'), {'email': 'sso@example.com'}
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(mail.outbox, [])
+
+    def test_google_login_route_still_served_by_allauth(self):
+        response = self.client.get(reverse('account_login'))
+        self.assertEqual(response.status_code, 200)
