@@ -13527,7 +13527,9 @@ class AllauthLocalAccountPagesBlockedTests(TestCase):
         response = self.client.post(
             reverse('account_reset_password'), {'email': 'sso@example.com'}
         )
-        self.assertEqual(response.status_code, 302)
+        self.assertRedirects(
+            response, reverse('profile'), fetch_redirect_response=False
+        )
         self.assertEqual(mail.outbox, [])
 
     def test_google_login_route_still_served_by_allauth(self):
