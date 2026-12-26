@@ -100,6 +100,11 @@ def account_signup_google_only(request):
     return render(request, 'account/signup.html', {'gameseason': get_season()})
 
 
+def account_local_page_disabled(request):
+    """allauth email/password pages: unused under Google-only sign-in."""
+    return redirect('profile')
+
+
 def account_inactive(request):
     return render(request, 'account/account_inactive.html', {'gameseason': get_season()})
 

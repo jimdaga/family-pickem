@@ -199,6 +199,14 @@ urlpatterns = [
     path('rules/', views.rules, name='rules'),
     path('accounts/signup/', views.account_signup_google_only, name='account_signup'),
     path('accounts/inactive/', views.account_inactive, name='account_inactive'),
+    # Sign-in is Google-only, so allauth's local-account email/password pages
+    # are closed: they send mail through Django's email backend, which is not
+    # configured (Sentry PYTHON-DJANGO-19). Unnamed and listed before the
+    # include, so allauth's URL names still reverse but resolve here.
+    re_path(
+        r'^accounts/(?:email|confirm-email|password)/',
+        views.account_local_page_disabled,
+    ),
     path('accounts/', include('allauth.urls')),
     # POST-only: logout via GET is deprecated (removed in Django 5) and would
     # let third-party pages log users out (CSRF).
